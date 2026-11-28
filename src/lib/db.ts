@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createClient, type Client, type InArgs, type Transaction } from "@libsql/client";
+import { createClient as createWebClient, type Client, type InArgs, type Transaction } from "@libsql/client/web";
 import { hashPassword } from "./auth";
 
 export interface RunResult {
@@ -69,11 +69,13 @@ function wrapExecutor(execTarget: Pick<Client | Transaction, "execute">): DbExec
   };
 }
 
-function createRawClient(): Client {
+async function createRawClient(): Promise<Client> {
   const tursoUrl = process.env.TURSO_DATABASE_URL?.trim();
   if (tursoUrl) {
-    return createClient({
-      url: tursoUrl,
+    // Use pure-JS HTTP client (@libsql/client/web) so Vercel serverless never loads native sqlite bindings
+    const httpUrl = tursoUrl.replace(/^libsql:\/\//i, "https://");
+    return createWebClient({
+      url: httpUrl,
       authToken: process.env.TURSO_AUTH_TOKEN?.trim() || undefined,
     });
   }
@@ -87,19 +89,20 @@ function createRawClient(): Client {
   const dataDir = path.join(process.cwd(), "data");
   fs.mkdirSync(dataDir, { recursive: true });
   const filePath = path.join(dataDir, "stayo.db").replace(/\\/g, "/");
+  const { createClient } = await import("@libsql/client");
   return createClient({ url: `file:${filePath}` });
 }
 
 export async function getDb(): Promise<DbClient> {
   if (!globalForDb.__stayoLibsqlClient) {
-    const client = createRawClient();
-    globalForDb.__stayoLibsqlClient = client;
+    globalForDb.__stayoLibsqlClient = await createRawClient();
   }
 
   const client = globalForDb.__stayoLibsqlClient;
 
   if (!globalForDb.__stayoInitPromise) {
     globalForDb.__stayoInitPromise = initSchemaAndSeed(client).catch((err) => {
+      console.error("[Stayo DB Init Error]", err);
       globalForDb.__stayoInitPromise = undefined;
       throw err;
     });
@@ -128,7 +131,11 @@ export async function getDb(): Promise<DbClient> {
 }
 
 async function initSchemaAndSeed(client: Client) {
-  await client.execute("PRAGMA foreign_keys = ON;");
+  try {
+    await client.execute("PRAGMA foreign_keys = ON;");
+  } catch {
+    // Ignore on remote Turso HTTP endpoints that enforce foreign keys natively
+  }
 
   const ddl = [
     `CREATE TABLE IF NOT EXISTS pengguna (
