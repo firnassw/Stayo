@@ -2,7 +2,7 @@ import React from "react";
 import { getDb, expirePendingBookings, todayWib, addDays } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { calculateStayPrice, isRoomAvailable } from "@/lib/pricing";
-import { HomeClient, type RoomCardData } from "@/components/HomeClient";
+import { LandingClient, type LandingDoorData } from "@/components/LandingClient";
 
 export const dynamic = "force-dynamic";
 
@@ -29,32 +29,28 @@ export default async function HomePage() {
      ORDER BY k.no_kamar ASC`
   );
 
-  const mapped: RoomCardData[] = await Promise.all(
+  const mapped: LandingDoorData[] = await Promise.all(
     rooms.map(async (rm) => {
       const av = await isRoomAvailable(db, rm.no_kamar, checkIn, checkOut);
+      const qSolo = rm.id_tipe === 1 ? await calculateStayPrice(db, rm.id_tipe, "Non-AC", 1, checkIn, checkOut) : null;
       const qNonAc = await calculateStayPrice(db, rm.id_tipe, "Non-AC", 2, checkIn, checkOut);
       const qAc = rm.id_tipe === 2 ? await calculateStayPrice(db, rm.id_tipe, "AC", 2, checkIn, checkOut) : null;
       return {
         ...rm,
         available: av.available,
+        priceSolo: qSolo?.totalBiaya ?? null,
         priceNonAc: qNonAc?.totalBiaya ?? 0,
         priceAc: qAc?.totalBiaya ?? null,
       };
     })
   );
 
-  const order = ["02", "04", "01"];
-  const featured = order
-    .map((no) => mapped.find((m) => m.no_kamar === no))
-    .filter((x): x is RoomCardData => Boolean(x));
-
   return (
-    <HomeClient
+    <LandingClient
       user={user}
       defaultCheckIn={checkIn}
       defaultCheckOut={checkOut}
       allDoors={mapped}
-      featuredRooms={featured.length === 3 ? featured : mapped.slice(0, 3)}
     />
   );
 }

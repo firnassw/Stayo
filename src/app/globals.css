@@ -14,6 +14,19 @@
   --success-tx: #2E7A52;
   --danger-bg: #F6E3DC;
   --danger-tx: #B5523B;
+
+  /* Editorial Landing Page Palette Tokens */
+  --lp-canvas: #FFFFFF;
+  --lp-surface: #FAF8F5;
+  --lp-dark: #161716;
+  --lp-dark-map: #191A19;
+  --lp-ink: #0E0D0A;
+  --lp-body: #4A4A46;
+  --lp-muted: #6C6D68;
+  --lp-lime: #C8E663;
+  --lp-mint: #E3F4C8;
+  --lp-stone: #E8E8E6;
+  --lp-border: #EBEAE6;
 }
 
 @theme inline {
@@ -21,10 +34,47 @@
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--bg-cream);
   color: var(--ink);
   font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+@keyframes stayo-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.stayo-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: stayo-marquee 26s linear infinite;
+}
+
+.lp-focus:focus-visible {
+  outline: 2px solid var(--lp-ink);
+  outline-offset: 2px;
+}
+
+.lp-focus-dark:focus-visible {
+  outline: 2px solid var(--lp-lime);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stayo-marquee-track {
+    animation: none;
+  }
 }
 
 .font-display {
